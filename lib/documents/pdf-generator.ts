@@ -48,7 +48,10 @@ export async function htmlToPdf(html: string): Promise<Buffer> {
   const browser = await getBrowser();
   const page = await browser.newPage();
   try {
-    await page.setContent(html, { waitUntil: "networkidle0", timeout: 30000 });
+    // puppeteer 24.43 以降、setContent の waitUntil に "networkidle0" を渡せなくなった。
+    // 以前と同じく「通信が 500ms 途切れるまで」待つため、load のあとに waitForNetworkIdle で待つ。
+    await page.setContent(html, { waitUntil: "load", timeout: 30000 });
+    await page.waitForNetworkIdle({ idleTime: 500, concurrency: 0, timeout: 30000 });
     const data = await page.pdf({
       format: "A4",
       printBackground: true,
