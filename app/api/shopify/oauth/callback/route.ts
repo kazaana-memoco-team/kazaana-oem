@@ -1,16 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "node:crypto";
+import { isOAuthHelperEnabled, maskToken } from "@/lib/shopify/oauth-helper";
 
 export const dynamic = "force-dynamic";
 
 /**
  * OAuth callback for Shopify install. Exchanges the code for an offline
- * access token and shows it in JSON for the user to copy into .env.local.
+ * access token for local setup (SHOPIFY_ADMIN_API_TOKEN in .env.local).
  *
- * NOTE: Production should NEVER expose tokens in a JSON response. This is
- * an intentional one-time helper for capturing the token during local setup.
+ * - ローカルの `npm run dev` でだけ使える。本番では 404（lib/shopify/oauth-helper.ts）
+ * - トークンは応答（画面）に出さない。`npm run dev` のターミナルにだけ出す
  */
 export async function GET(request: NextRequest) {
+  if (!isOAuthHelperEnabled()) {
+    return new NextResponse("Not Found", { status: 404 });
+  }
+
   const params = request.nextUrl.searchParams;
   const code = params.get("code");
   const shop = params.get("shop");
@@ -71,17 +76,21 @@ export async function GET(request: NextRequest) {
     scope: string;
   };
 
-  // 5. Show token. The user will copy it into .env.local manually.
+  // 5. トークンは画面に出さず、開発サーバーのターミナルにだけ出す
+  console.info(
+    `[oauth-callback] ${shop} のアクセストークン（.env.local の SHOPIFY_ADMIN_API_TOKEN に入れる）: ${data.access_token}`,
+  );
+
   return NextResponse.json(
     {
       success: true,
       shop,
       scope: data.scope,
-      access_token: data.access_token,
+      access_token: maskToken(data.access_token),
       next_steps: [
-        "1. Copy `access_token` into .env.local as SHOPIFY_ADMIN_API_TOKEN",
-        "2. Restart `npm run dev` so env vars reload",
-        "3. Close this tab and never share the access_token",
+        "1. `npm run dev` のターミナルに出たトークンを .env.local の SHOPIFY_ADMIN_API_TOKEN に入れる",
+        "2. `npm run dev` を起動し直して環境変数を読み直す",
+        "3. このタブを閉じる。トークンは誰にも渡さない",
       ],
     },
     { status: 200, headers: { "Cache-Control": "no-store" } },
