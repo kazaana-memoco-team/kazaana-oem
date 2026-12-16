@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "node:crypto";
-import { maskToken, shouldPrintTokenToTerminal } from "@/lib/shopify/oauth-helper";
+import { maskToken, resolveShopDomain, shouldPrintTokenToTerminal } from "@/lib/shopify/oauth-helper";
 
 export const dynamic = "force-dynamic";
 
@@ -43,8 +43,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // 3. Validate shop domain shape
-  if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(shop)) {
+  // 3. Validate shop domain（xxx.myshopify.com の形。SHOPIFY_STORE_DOMAIN があれば同じ店だけ）
+  if (!shop.toLowerCase().endsWith(".myshopify.com") || resolveShopDomain(shop, process.env.SHOPIFY_STORE_DOMAIN) === null) {
     return new NextResponse("Invalid shop domain", { status: 400 });
   }
 
