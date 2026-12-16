@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "node:crypto";
-import { isOAuthHelperEnabled, maskToken } from "@/lib/shopify/oauth-helper";
+import { maskToken, shouldPrintTokenToTerminal } from "@/lib/shopify/oauth-helper";
 
 export const dynamic = "force-dynamic";
 
@@ -8,14 +8,10 @@ export const dynamic = "force-dynamic";
  * OAuth callback for Shopify install. Exchanges the code for an offline
  * access token for local setup (SHOPIFY_ADMIN_API_TOKEN in .env.local).
  *
- * - ローカルの `npm run dev` でだけ使える。本番では 404（lib/shopify/oauth-helper.ts）
- * - トークンは応答（画面）に出さない。`npm run dev` のターミナルにだけ出す
+ * - 流れはこれまでどおり（本番・開発とも）。トークンは応答（画面）に出さない（lib/shopify/oauth-helper.ts）
+ * - 開発のときだけ `npm run dev` のターミナルに出す。本番ではログにも出さない
  */
 export async function GET(request: NextRequest) {
-  if (!isOAuthHelperEnabled()) {
-    return new NextResponse("Not Found", { status: 404 });
-  }
-
   const params = request.nextUrl.searchParams;
   const code = params.get("code");
   const shop = params.get("shop");
@@ -76,10 +72,13 @@ export async function GET(request: NextRequest) {
     scope: string;
   };
 
-  // 5. トークンは画面に出さず、開発サーバーのターミナルにだけ出す
-  console.info(
-    `[oauth-callback] ${shop} のアクセストークン（.env.local の SHOPIFY_ADMIN_API_TOKEN に入れる）: ${data.access_token}`,
-  );
+  // 5. トークンは画面に出さない。開発のときだけ、開発サーバーのターミナルに出す
+  const printed = shouldPrintTokenToTerminal();
+  if (printed) {
+    console.info(
+      `[oauth-callback] ${shop} のアクセストークン（.env.local の SHOPIFY_ADMIN_API_TOKEN に入れる）: ${data.access_token}`,
+    );
+  }
 
   return NextResponse.json(
     {
@@ -87,11 +86,16 @@ export async function GET(request: NextRequest) {
       shop,
       scope: data.scope,
       access_token: maskToken(data.access_token),
-      next_steps: [
-        "1. `npm run dev` のターミナルに出たトークンを .env.local の SHOPIFY_ADMIN_API_TOKEN に入れる",
-        "2. `npm run dev` を起動し直して環境変数を読み直す",
-        "3. このタブを閉じる。トークンは誰にも渡さない",
-      ],
+      next_steps: printed
+        ? [
+            "1. `npm run dev` のターミナルに出たトークンを .env.local の SHOPIFY_ADMIN_API_TOKEN に入れる",
+            "2. `npm run dev` を起動し直して環境変数を読み直す",
+            "3. このタブを閉じる。トークンは誰にも渡さない",
+          ]
+        : [
+            "アプリの認可は終わりました。トークンは安全のため画面にもログにも出しません",
+            "トークンが要るときは、ローカルの `npm run dev` でこの流れを通すと、ターミナルに出ます",
+          ],
     },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );

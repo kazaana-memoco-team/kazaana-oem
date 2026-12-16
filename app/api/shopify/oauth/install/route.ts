@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "node:crypto";
-import { isOAuthHelperEnabled } from "@/lib/shopify/oauth-helper";
 
 export const dynamic = "force-dynamic";
 
@@ -11,14 +10,8 @@ export const dynamic = "force-dynamic";
  *   /api/shopify/oauth/install?shop=thebecos.myshopify.com
  *
  * (or default to SHOPIFY_STORE_DOMAIN env)
- *
- * ローカルの `npm run dev` でだけ使える。本番では 404（lib/shopify/oauth-helper.ts）。
  */
 export async function GET(request: NextRequest) {
-  if (!isOAuthHelperEnabled()) {
-    return new NextResponse("Not Found", { status: 404 });
-  }
-
   const shopParam =
     request.nextUrl.searchParams.get("shop") ??
     process.env.SHOPIFY_STORE_DOMAIN;
