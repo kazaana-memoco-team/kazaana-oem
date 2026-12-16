@@ -1,12 +1,12 @@
 /**
- * Shopify の OAuth（/api/shopify/oauth/install と /callback）は、ローカルで
- * SHOPIFY_ADMIN_API_TOKEN を取るための一度きりの補助。
+ * Shopify の OAuth（/api/shopify/oauth/install と /callback）の補助。
  *
- * - 本番（NODE_ENV が development 以外）では使えない（404）。本番のトークンは README の
- *   「Shopify Custom App 作成」の手順で Shopify の管理画面から取り、Vercel の環境変数に入れる
- * - ローカルでも、取ったトークンは画面（応答）に出さず、`npm run dev` のターミナルにだけ出す
+ * - 流れ（install → Shopify の認可画面 → callback）はこれまでどおり。本番でも開発でも同じに動く
+ * - 取ったアクセストークンは画面（応答）に出さない。画面には伏せた形だけ
+ * - 開発（npm run dev）のときだけ、ターミナルにトークンを出す（.env.local の SHOPIFY_ADMIN_API_TOKEN に入れるため）。
+ *   本番ではログにも出さない（Vercel のログに秘密を残さない）
  */
-export function isOAuthHelperEnabled(nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
+export function shouldPrintTokenToTerminal(nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
   return nodeEnv === "development";
 }
 

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { isOAuthHelperEnabled, maskToken } from "./oauth-helper";
+import { maskToken, shouldPrintTokenToTerminal } from "./oauth-helper";
 
-describe("Shopify の OAuth の補助は開発のときだけ", () => {
-  it("development では使える", () => {
-    expect(isOAuthHelperEnabled("development")).toBe(true);
+describe("トークンをターミナルに出すのは開発のときだけ（本番はログにも出さない）", () => {
+  it("development では出す", () => {
+    expect(shouldPrintTokenToTerminal("development")).toBe(true);
   });
-  it.each(["production", "test", "", undefined])("%s では使えない", (env) => {
-    expect(isOAuthHelperEnabled(env as string | undefined)).toBe(false);
+  it.each(["production", "test", "", undefined])("%s では出さない", (env) => {
+    expect(shouldPrintTokenToTerminal(env as string | undefined)).toBe(false);
   });
 });
 
