@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import crypto from "node:crypto";
+import { resolveShopDomain, stateCookieOptions } from "@/lib/shopify/oauth-helper";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,9 @@ export const dynamic = "force-dynamic";
  *   /api/shopify/oauth/install?shop=thebecos.myshopify.com
  *
  * (or default to SHOPIFY_STORE_DOMAIN env)
+ *
+ * shop は xxx.myshopify.com の形で、SHOPIFY_STORE_DOMAIN があればそれと同じ店だけ（違えば 400）。
+ * 外のサイトへ転送しないため（lib/shopify/oauth-helper.ts）。
  */
 export async function GET(request: NextRequest) {
   const shopParam =
@@ -23,9 +27,13 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const shop = shopParam.endsWith(".myshopify.com")
-    ? shopParam
-    : `${shopParam}.myshopify.com`;
+  const shop = resolveShopDomain(
+    request.nextUrl.searchParams.get("shop"),
+    process.env.SHOPIFY_STORE_DOMAIN,
+  );
+  if (!shop) {
+    return new NextResponse("Invalid shop domain", { status: 400 });
+  }
 
   const clientId = process.env.SHOPIFY_CLIENT_ID;
   const scopes = process.env.SHOPIFY_OAUTH_SCOPES;
@@ -48,12 +56,6 @@ export async function GET(request: NextRequest) {
   installUrl.searchParams.set("state", state);
 
   const res = NextResponse.redirect(installUrl.toString());
-  res.cookies.set("shopify_oauth_state", state, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: false,
-    maxAge: 600,
-    path: "/",
-  });
+  res.cookies.set("shopify_oauth_state", state, stateCookieOptions());
   return res;
 }
